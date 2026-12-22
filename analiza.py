@@ -9,6 +9,8 @@ from datetime import datetime, timezone
 
 import pandas as pd
 
+import modelo
+
 COMISION = 0.0025 * 1.16 * 2   # GBM 0.25% + IVA, compra y venta. Ajusta si cambia.
 PLAZO = 20                     # sesiones hacia adelante para evaluar (cerca de 1 mes)
 FAV, MIX, DEB = "Favorable", "Mixta", "Débil"
@@ -16,14 +18,14 @@ FAV, MIX, DEB = "Favorable", "Mixta", "Débil"
 
 def descarga(claves):
     import yfinance as yf
-    df = yf.download(claves, period="5y", auto_adjust=True, progress=False)
+    df = yf.download(claves, period="10y", auto_adjust=True, progress=False)
     return df["Close"]
 
 
 def demo(claves):
     import random
     r = random.Random(7)
-    dias = pd.bdate_range(end="2026-12-18", periods=1250)
+    dias = pd.bdate_range(end="2026-12-18", periods=2520)
     out = {}
     for c in claves:
         p, xs, mu, s = r.uniform(10, 200), [], r.uniform(-.0004, .0008), r.uniform(.008, .025)
@@ -53,6 +55,7 @@ def analiza(p, ultima):
     p = p.dropna()
     if len(p) < 260:
         return None
+    p = p[p.index > p.index[-1] - pd.DateOffset(years=5)]
     r = p.pct_change().dropna()
     e = estados(p)
     hoy = e.iloc[-1]
@@ -89,7 +92,8 @@ def analiza(p, ultima):
 
 
 def limpia(v):
-    if isinstance(v, str): return v
+    if isinstance(v, (str, bool)): return v
+    if isinstance(v, dict): return {k: limpia(x) for k, x in v.items()}
     return None if pd.isna(v) else round(float(v), 5)
 
 
@@ -120,6 +124,9 @@ def main():
     for c, n, t in zip(em.clave, em.nombre, em.tipo):
         f = analiza(px[c], ultima) if c in px else None
         res.append((c, n, t, f)) if f else faltan.append(c)
+    mod = modelo.corre({c: px[c] for c, *_ in res})
+    for c, _, _, f in res:
+        f["mod"] = mod.get(c, {})
     if len(res) < len(em) / 2:
         sys.exit(f"Faltan demasiadas emisoras ({', '.join(faltan)}); se conserva el panel anterior.")
     escribe(res, faltan, ultima, es_demo)
