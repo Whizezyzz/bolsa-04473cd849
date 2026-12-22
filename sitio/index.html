@@ -1,0 +1,63 @@
+<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow,noarchive,nosnippet,noimageindex"><meta name="referrer" content="no-referrer"><title>Bolsa</title>
+<style>
+:root{--az:#262e7c;--tx:#12162f;--g:#5a5f7a;--b:#e0e3ee;--ok:#1d7a46;--mal:#b3261e}
+*{box-sizing:border-box}body{margin:0;background:#f5f6fb;color:var(--tx);font:15px/1.5 Manrope,system-ui,"Segoe UI",sans-serif}
+main{max-width:1240px;margin:auto;padding:28px 16px 60px}h1{margin:0;font-size:28px}h2{margin:0;font-size:17px}
+.s{color:var(--g);font-size:13.5px;margin:2px 0 14px}.barra{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin:16px 0}
+.tabs{display:flex;border:1px solid var(--b);border-radius:24px;overflow:hidden;background:#fff}
+.tabs button{border:0;background:none;padding:11px 20px;font:600 15px inherit;font-family:inherit;color:var(--tx);cursor:pointer}
+.tabs [aria-selected=true]{background:var(--az);color:#fff}button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #8f98ec;outline-offset:-3px}
+.av{padding:12px 14px;border-radius:10px;background:#e5f4e9;color:#165c33;margin-bottom:14px}.av.w{background:#fdeecd;color:#6b4700}
+.g{display:grid;gap:14px;margin-bottom:14px}.k{grid-template-columns:repeat(4,1fr)}.c2{grid-template-columns:1fr 1fr}
+.c{background:#fff;border:1px solid var(--b);border-radius:14px;padding:16px 18px;min-width:0}
+.k b{font-size:26px;display:block;line-height:1.2}.k span{font-size:13px;color:var(--g)}
+.r{display:grid;grid-template-columns:minmax(0,150px) 1fr 62px;gap:10px;align-items:center;margin:8px 0;font-size:13.5px}
+.r i{display:block;height:15px;border-radius:0 4px 4px 0;background:var(--az)}.r i.neg{background:var(--mal)}.r em{font-style:normal;font-weight:700;text-align:right}
+.t{overflow-x:auto}table{width:100%;border-collapse:collapse;font-size:13.5px}th{text-align:left;font-size:12.5px;color:var(--g);vertical-align:bottom}
+th,td{padding:9px 8px;border-bottom:1px solid var(--b)}.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.p{padding:2px 9px;border-radius:10px;font-weight:700;font-size:12.5px;background:#eceef5}.Favorable{background:#dff2e6;color:#165c33}.Débil{background:#fbe3e1;color:#8a1c15}
+td small{color:var(--g);display:block}select,input{font:inherit;padding:8px 10px;border:1px solid #b9bed2;border-radius:8px;background:#fff;max-width:100%}
+svg{width:100%;height:auto;display:block}li{margin:8px 0;max-width:80ch}
+@media(max-width:800px){.k{grid-template-columns:1fr 1fr}.c2{grid-template-columns:1fr}.tabs button{padding:11px 14px}}
+</style></head><body><main>
+<h1>Bolsa</h1><div class="s">Señales de tendencia con precios de cierre. Se renuevan de lunes a viernes por la tarde.</div>
+<div class="barra"><div class="tabs" role="tablist"></div><span class="s" id="est" style="margin:0">Conectando</span></div>
+<div id="aviso"></div><section id="v"></section></main>
+<script>
+const $=q=>document.querySelector(q),T={resumen:'Resumen',emisoras:'Emisoras',leer:'Cómo leerlo'};let D,sel,q='';
+const h=s=>String(s).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt()+';'),
+ P=(x,d=1)=>x==null?'—':(x>0?'+':x<0?'−':'')+Math.abs(x*100).toFixed(d)+'%',M=x=>'$'+x.toLocaleString('es-MX',{minimumFractionDigits:2,maximumFractionDigits:2}),
+ F=s=>new Date(s+'T12:00').toLocaleDateString('es-MX',{day:'numeric',month:'short',year:'numeric'});
+const tab=()=>T[location.hash.slice(1)]?location.hash.slice(1):'resumen';
+const barras=(L,f)=>{const m=Math.max(...L.map(e=>Math.abs(f(e))),1e-9);return L.map(e=>`<div class="r"><span>${h(e.nombre)}</span><i class="${f(e)<0?'neg':''}" style="width:${Math.abs(f(e))/m*100}%"></i><em>${P(f(e))}</em></div>`).join('')};
+function graf(e){const W=1100,H=270,s=e.serie,lo=Math.min(...s,e.m200,e.m50)*.98,hi=Math.max(...s,e.m200,e.m50)*1.02,x=i=>55+i/(s.length-1)*(W-65),y=v=>10+(hi-v)/(hi-lo)*(H-40);
+ let o='';for(let i=0;i<5;i++){const v=lo+(hi-lo)*i/4;o+=`<line x1="55" x2="${W-10}" y1="${y(v)}" y2="${y(v)}" stroke="#e0e3ee"/><text x="48" y="${y(v)+4}" text-anchor="end">${v.toFixed(v<20?2:0)}</text>`}
+ for(const i of [0,.25,.5,.75,1].map(k=>Math.round(k*(s.length-1))))o+=`<text x="${x(i)}" y="${H-8}" text-anchor="${i==0?'start':i==s.length-1?'end':'middle'}">${F(e.fechas[i])}</text>`;
+ return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Precio de ${h(e.nombre)} en el último año" font-size="12.5" fill="#5a5f7a">${o}<line x1="55" x2="${W-10}" y1="${y(e.m200)}" y2="${y(e.m200)}" stroke="#a65f00" stroke-width="1.5" stroke-dasharray="6 5"/><polyline fill="none" stroke="#262e7c" stroke-width="2.2" points="${s.map((v,i)=>x(i).toFixed(1)+','+y(v).toFixed(1)).join(' ')}"/></svg>`}
+function resumen(){const E=D.emisoras,c=k=>E.filter(e=>e.estado==k).length,O=[...E].sort((a,b)=>b.dia-a.dia),V=[...E].sort((a,b)=>a.mal_dia-b.mal_dia).slice(0,5),A=E.filter(e=>e.avisos);
+ return `<div class="g k"><div class="c"><b>${c('Favorable')}</b>Tendencia favorable<br><span>de ${E.length} emisoras</span></div><div class="c"><b>${c('Débil')}</b>Tendencia débil<br><span>${c('Mixta')} mixtas</span></div>
+ <div class="c"><b>${E.filter(e=>e.prueba=='Con ventaja').length}</b>Señales con ventaja<br><span>en su historial de 5 años</span></div><div class="c"><b>${E.filter(e=>e.dia>0).length} de ${E.length}</b>Subieron<br><span>sesión del ${F(D.sesion)}</span></div></div>
+ <div class="g c2"><div class="c"><h2>Lo que más subió</h2><div class="s">Cambio en la última sesión; no predice la siguiente</div>${barras(O.filter(e=>e.dia>0).slice(0,5),e=>e.dia)||'Ninguna subió'}</div>
+ <div class="c"><h2>Lo que más bajó</h2><div class="s">Cambio en la última sesión</div>${barras(O.filter(e=>e.dia<0).reverse().slice(0,5),e=>e.dia)||'Ninguna bajó'}</div>
+ <div class="c"><h2>Las más riesgosas</h2><div class="s">1 de cada 20 sesiones cayeron esto o más</div>${barras(V,e=>e.mal_dia)}</div>
+ <div class="c"><h2>Avisos</h2><div class="s">Señales para revisar antes de decidir</div>${A.map(e=>`<div style="margin:7px 0"><strong>${h(e.nombre)}:</strong> ${h(e.avisos)}</div>`).join('')||'Sin avisos hoy'}</div></div>`}
+const filas=()=>{const o={Favorable:0,Mixta:1,'Débil':2};return D.emisoras.filter(e=>(e.nombre+e.clave+e.tipo+e.estado).toLowerCase().includes(q.toLowerCase())).sort((a,b)=>o[a.estado]-o[b.estado]||a.nombre.localeCompare(b.nombre)).map(e=>`<tr><td><strong>${h(e.nombre)}</strong><small>${h(e.clave)} · ${h(e.tipo)}</small></td><td class="n">${M(e.precio)}</td><td class="n">${P(e.dia)}</td><td class="n">${P(e.mes)}</td><td class="n">${P(e.anio)}</td><td><span class="p ${e.estado}">${e.estado}</span></td><td class="n">${P(e.mal_dia)}</td><td class="n">${P(e.prom)}</td><td class="n">${e.gana==null?'—':Math.round(e.gana*100)+'%'}</td><td class="n">${e.n}</td><td>${e.prueba}</td></tr>`).join('')||'<tr><td colspan="11">Nada coincide con la búsqueda</td></tr>'};
+function emisoras(){const e=D.emisoras.find(e=>e.clave==sel)||D.emisoras[0];
+ return `<div class="c g"><div class="barra" style="margin:0"><h2>Niveles clave</h2><select id="sel" aria-label="Emisora">${D.emisoras.map(x=>`<option value="${h(x.clave)}" ${x==e?'selected':''}>${h(x.nombre)}</option>`).join('')}</select></div>
+ <div class="s" style="margin:0">Precio ${M(e.precio)} · máximo del año ${M(e.max)} · mínimo ${M(e.min)} · promedio de 50 días ${M(e.m50)} · promedio de 200 días ${M(e.m200)} (línea punteada)</div>${graf(e)}</div>
+ <div class="c"><div class="barra" style="margin:0 0 10px"><h2>Todas las emisoras</h2><input id="q" type="search" placeholder="Buscar" aria-label="Buscar emisora" value="${h(q)}"></div><div class="t"><table><thead><tr><th>Emisora<th class="n">Precio<th class="n">Día<th class="n">1 mes<th class="n">1 año<th>Tendencia<th class="n">Mal día<br>típico<th class="n">Tras ${D.plazo}<br>sesiones<th class="n">Veces<br>que ganó<th class="n">Casos<th>¿Sirvió<br>la señal?</tr></thead><tbody id="f">${filas()}</tbody></table></div></div>`}
+const leer=()=>`<div class="c"><h2>Cómo leerlo</h2><ul><li><b>Tendencia.</b> Favorable: el precio supera su promedio de 50 días, ese promedio supera al de 200 y el precio es mayor que hace 3 meses. Débil: no cumple ninguna. Mixta: lo demás.</li>
+<li><b>Mal día típico.</b> En el último año, 1 de cada 20 sesiones cayó eso o más.</li><li><b>Tras ${D.plazo} sesiones.</b> Resultado promedio de comprar cuando la emisora estaba en el mismo estado que hoy, ya sin la comisión de ida y vuelta (${(D.comision*100).toFixed(2)}%).</li>
+<li><b>Casos.</b> Número aproximado de periodos que no se enciman. Con menos de 5 no se concluye nada.</li><li><b>¿Sirvió la señal?</b> Compara ese promedio con comprar cualquier día. Es una comparación simple y puede ser suerte.</li>
+<li><b>Precios.</b> Son cierres ajustados por dividendos, así que los de meses pasados pueden diferir de los que viste en GBM.</li>
+<li><b>Límites.</b> No considera noticias, utilidades, impuestos ni tu situación. El pasado no garantiza el futuro. No es asesoría financiera.</li></ul></div>`;
+function pinta(){const t=tab();$('.tabs').innerHTML=Object.entries(T).map(([k,v])=>`<button role="tab" aria-selected="${k==t}" data-k="${k}">${v}</button>`).join('');if(!D)return;
+ const dias=(Date.now()-new Date(D.sesion+'T22:00Z'))/864e5,viejo=dias>4.5;
+ $('#aviso').innerHTML=D.demo?'<div class="av w"><b>Datos inventados.</b> Solo muestran cómo se ve el panel.</div>':`<div class="av ${viejo||D.faltan.length?'w':''}"><b>${viejo?'Los datos están atrasados':D.faltan.length?'Faltan emisoras: '+h(D.faltan.join(', ')):'Todo en orden'}</b><br>Precios al cierre del ${F(D.sesion)}</div>`;
+ $('#v').innerHTML={resumen,emisoras,leer}[t]()}
+async function carga(){try{const r=await fetch('datos.json?'+Date.now(),{cache:'no-store'});if(!r.ok)throw 0;const n=await r.json(),nuevo=!D||n.generado!=D.generado;D=n;$('#est').textContent='Actualizado '+new Date(D.generado).toLocaleString('es-MX',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});if(nuevo)pinta()}catch{$('#est').textContent=D?'Sin conexión; se muestran los últimos datos':'Aún no hay datos'}}
+document.onclick=e=>{const k=e.target.dataset?.k;if(k)location.hash=k};onhashchange=pinta;
+document.oninput=e=>{if(e.target.id=='q'){q=e.target.value;$('#f').innerHTML=filas()}if(e.target.id=='sel'){sel=e.target.value;pinta();$('#sel').focus()}};
+pinta();carga();setInterval(carga,3e5);
+</script></body></html>
