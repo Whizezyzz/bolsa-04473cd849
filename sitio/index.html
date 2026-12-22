@@ -25,7 +25,7 @@ svg{width:100%;height:auto;display:block}li{margin:8px 0;max-width:80ch}
 <div class="barra"><div class="tabs" role="tablist"></div><span class="s" id="est" style="margin:0">Conectando</span></div>
 <div id="aviso"></div><section id="v"></section></main>
 <script>
-const $=q=>document.querySelector(q),T={resumen:'Resumen',recomendadas:'Recomendadas',pronostico:'Pronóstico',emisoras:'Emisoras',leer:'Cómo leerlo'};let D,sel,q='',H='medio';
+const $=q=>document.querySelector(q),T={resumen:'Resumen',recomendadas:'Recomendadas',pronostico:'Pronóstico',emisoras:'Emisoras',leer:'Cómo leerlo'};let ult=0,D,sel,q='',H='medio';
 const h=s=>String(s).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt()+';'),
  P=(x,d=1)=>x==null?'—':(x>0?'+':x<0?'−':'')+Math.abs(x*100).toFixed(d)+'%',M=x=>'$'+x.toLocaleString('es-MX',{minimumFractionDigits:2,maximumFractionDigits:2}),
  F=s=>new Date(s+'T12:00').toLocaleDateString('es-MX',{day:'numeric',month:'short',year:'numeric'});
@@ -74,10 +74,10 @@ const leer=()=>`<div class="c"><h2>Cómo leerlo</h2><ul><li><b>Tendencia.</b> Fa
 <li><b>Precios.</b> Son cierres ajustados por dividendos, así que los de meses pasados pueden diferir de los que viste en GBM.</li>
 <li><b>Límites.</b> No considera noticias, utilidades, impuestos ni tu situación. El pasado no garantiza el futuro. No es asesoría financiera.</li></ul></div>`;
 function pinta(){const t=tab();$('.barra .tabs').innerHTML=Object.entries(T).map(([k,v])=>`<button role="tab" aria-selected="${k==t}" data-k="${k}">${v}</button>`).join('');if(!D)return;
- const dias=(Date.now()-new Date(D.sesion+'T22:00Z'))/864e5,viejo=dias>4.5;
- $('#aviso').innerHTML=D.demo?'<div class="av w"><b>Datos inventados.</b> Solo muestran cómo se ve el panel.</div>':`<div class="av ${viejo||D.faltan.length?'w':''}"><b>${viejo?'Los datos están atrasados':D.faltan.length?'Faltan emisoras: '+h(D.faltan.join(', ')):'Todo en orden'}</b><br>Precios al cierre del ${F(D.sesion)}</div>`;
+ const lim=new Date((D.proxima||D.sesion)+'T19:00:00-06:00'),viejo=Date.now()>lim,sig=F(D.proxima)+', desde las 4:17 p.m.';
+ $('#aviso').innerHTML=D.demo?'<div class="av w"><b>Datos inventados.</b> Solo muestran cómo se ve el panel.</div>':`<div class="av ${viejo||D.faltan.length?'w':''}"><b>${viejo?'Falta la actualización del '+F(D.proxima):D.faltan.length?'Faltan emisoras: '+h(D.faltan.join(', ')):'Todo en orden'}</b><br>Precios al cierre del ${F(D.sesion)}. ${viejo?'Se sigue intentando de forma automática. No decidas con estos precios.':'Próxima actualización: '+sig+' (hora del centro de México).'}</div>`;
  $('#v').innerHTML={resumen,recomendadas,pronostico,emisoras,leer}[t]();document.querySelectorAll('th').forEach(t=>{t.tabIndex=0;t.title='Ordenar'})}
-async function carga(){try{const r=await fetch('datos.json?'+Date.now(),{cache:'no-store'});if(!r.ok)throw 0;const n=await r.json(),nuevo=!D||n.generado!=D.generado;D=n;$('#est').textContent='Actualizado '+new Date(D.generado).toLocaleString('es-MX',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});if(nuevo)pinta()}catch{$('#est').textContent=D?'Sin conexión; se muestran los últimos datos':'Aún no hay datos'}}
+async function carga(){try{const r=await fetch('datos.json?'+Date.now(),{cache:'no-store'});if(!r.ok)throw 0;const n=await r.json(),nuevo=!D||n.generado!=D.generado;D=n;$('#est').textContent='Actualizado '+new Date(D.generado).toLocaleString('es-MX',{timeZone:'America/Mexico_City',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});if(nuevo||Date.now()-ult>36e5){ult=Date.now();pinta()}}catch{$('#est').textContent=D?'Sin conexión; se muestran los últimos datos':'Aún no hay datos'}}
 const val=c=>{const t=(c.firstChild?c.firstChild.textContent:'').trim(),n=parseFloat(t.replace(/−/g,'-').replace(/[$,%+>]/g,''));return isNaN(n)?t:n};
 function ordena(th){const tb=th.closest('table').tBodies[0],i=th.cellIndex,d=th.getAttribute('aria-sort')=='descending'?1:-1;[...th.parentNode.cells].forEach(c=>c.removeAttribute('aria-sort'));th.setAttribute('aria-sort',d<0?'descending':'ascending');
  [...tb.rows].sort((a,b)=>{const x=val(a.cells[i]),y=val(b.cells[i]);return typeof x!=typeof y?(typeof x=='number'?-1:1):(typeof x=='number'?x-y:x.localeCompare(y,'es'))*d}).forEach(r=>tb.append(r))}
