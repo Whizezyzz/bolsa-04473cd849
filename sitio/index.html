@@ -19,13 +19,13 @@ th,td{padding:9px 8px;border-bottom:1px solid var(--b)}.n{text-align:right;white
 .p{padding:2px 9px;border-radius:10px;font-weight:700;font-size:12.5px;background:#eceef5}.Favorable{background:#dff2e6;color:#165c33}.Débil{background:#fbe3e1;color:#8a1c15}
 td small{color:var(--g);display:block}select,input{font:inherit;padding:8px 10px;border:1px solid #b9bed2;border-radius:8px;background:#fff;max-width:100%}
 svg{width:100%;height:auto;display:block}li{margin:8px 0;max-width:80ch}
-@media(max-width:800px){.k{grid-template-columns:1fr 1fr}.c2{grid-template-columns:1fr}.tabs button{padding:11px 14px}}
+@media(max-width:800px){.tabs{width:100%;overflow-x:auto;border-radius:12px}.tabs button{white-space:nowrap}.k{grid-template-columns:1fr 1fr}.c2{grid-template-columns:1fr}.tabs button{padding:11px 14px}}
 </style></head><body><main>
 <h1>Bolsa</h1><div class="s">Señales de tendencia con precios de cierre. Se renuevan de lunes a viernes por la tarde.</div>
 <div class="barra"><div class="tabs" role="tablist"></div><span class="s" id="est" style="margin:0">Conectando</span></div>
 <div id="aviso"></div><section id="v"></section></main>
 <script>
-const $=q=>document.querySelector(q),T={resumen:'Resumen',emisoras:'Emisoras',leer:'Cómo leerlo'};let D,sel,q='';
+const $=q=>document.querySelector(q),T={resumen:'Resumen',recomendadas:'Recomendadas',emisoras:'Emisoras',leer:'Cómo leerlo'};let D,sel,q='';
 const h=s=>String(s).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt()+';'),
  P=(x,d=1)=>x==null?'—':(x>0?'+':x<0?'−':'')+Math.abs(x*100).toFixed(d)+'%',M=x=>'$'+x.toLocaleString('es-MX',{minimumFractionDigits:2,maximumFractionDigits:2}),
  F=s=>new Date(s+'T12:00').toLocaleDateString('es-MX',{day:'numeric',month:'short',year:'numeric'});
@@ -47,6 +47,16 @@ function emisoras(){const e=D.emisoras.find(e=>e.clave==sel)||D.emisoras[0];
  return `<div class="c g"><div class="barra" style="margin:0"><h2>Niveles clave</h2><select id="sel" aria-label="Emisora">${D.emisoras.map(x=>`<option value="${h(x.clave)}" ${x==e?'selected':''}>${h(x.nombre)}</option>`).join('')}</select></div>
  <div class="s" style="margin:0">Precio ${M(e.precio)} · máximo del año ${M(e.max)} · mínimo ${M(e.min)} · promedio de 50 días ${M(e.m50)} · promedio de 200 días ${M(e.m200)} (línea punteada)</div>${graf(e)}</div>
  <div class="c"><div class="barra" style="margin:0 0 10px"><h2>Todas las emisoras</h2><input id="q" type="search" placeholder="Buscar" aria-label="Buscar emisora" value="${h(q)}"></div><div class="t"><table><thead><tr><th>Emisora<th class="n">Precio<th class="n">Día<th class="n">1 mes<th class="n">1 año<th>Tendencia<th class="n">Mal día<br>típico<th class="n">Tras ${D.plazo}<br>sesiones<th class="n">Veces<br>que ganó<th class="n">Casos<th>¿Sirvió<br>la señal?</tr></thead><tbody id="f">${filas()}</tbody></table></div></div>`}
+const C=x=>x==null?'—':x>.999?'>99.9%':(Math.floor(x*1000)/10).toFixed(1)+'%';
+function recomendadas(){const E=D.emisoras.filter(e=>e.mod&&e.mod.conf!=null).sort((a,b)=>b.mod.conf-a.mod.conf||b.mod.conf1-a.mod.conf1),R=E.filter(e=>e.mod.pasa),m=E.reduce((s,e)=>s+(e.mod.acierto||0),0)/(E.length||1);
+ const est=e=>e.mod.pasa?'<span class="p Favorable">Recomendada</span>':e.mod.dudoso?'<span class="p">Dato dudoso</span>':!e.mod.activa?'<span class="p Débil">Sin señal</span>':'<span class="p">En observación</span>';
+ return `<div class="c g"><h2>${R.length?`${R.length} de ${E.length} superan el 95% de confianza`:'Hoy ninguna emisora alcanza el 95% de confianza'}</h2><div style="max-width:85ch">${R.length?'Tienen la señal activa y su ventaja histórica sobre CETES pasó la prueba estadística.':'El modelo no recomienda comprar solo por llenar la lista. Abajo están ordenadas por qué tan cerca quedaron.'} El 95% mide qué tan difícil es que la ventaja pasada sea casualidad. <b>No es una probabilidad de 95% de ganar.</b></div></div>
+ ${R.length?`<div class="g c2">${R.map(e=>`<div class="c"><h2>${h(e.nombre)}</h2><div class="s">${h(e.clave)} · ${h(e.tipo)} · ${M(e.precio)}</div>Confianza: <b>${C(e.mod.conf)}</b><br>Ventaja histórica sobre CETES: <b>${P(e.mod.exceso)} al año</b><br>Próximas ${D.plazo} sesiones, rango al 95%: <b>${P(e.mod.lo)} a ${P(e.mod.hi)}</b>${e.avisos?`<div class="s" style="margin:8px 0 0">Avisos: ${h(e.avisos)}</div>`:''}</div>`).join('')}</div>`:''}
+ <div class="c g"><h2>Resultado del modelo</h2><div class="s">Señal de momentum de 12 meses, revisada cada fin de mes. Confianza recalculada con cada actualización.</div><div class="t"><table><thead><tr><th>Emisora<th>Estado<th class="n">Confianza<br>final<th class="n">Confianza<br>individual<th class="n">Ventaja anual<br>sobre CETES<th class="n">Rango al 95%,<br>${D.plazo} sesiones<th class="n">Años<br>probados</tr></thead><tbody>${E.map(e=>`<tr><td><strong>${h(e.nombre)}</strong><small>${h(e.clave)}</small></td><td>${est(e)}</td><td class="n"><b>${C(e.mod.conf)}</b></td><td class="n">${C(e.mod.conf1)}</td><td class="n">${P(e.mod.exceso)}</td><td class="n">${P(e.mod.lo)} a ${P(e.mod.hi)}</td><td class="n">${e.mod.anios.toFixed(1)}</td></tr>`).join('')}</tbody></table></div></div>
+ <div class="c"><h2>Cómo funciona</h2><ul><li><b>Modelo.</b> Adaptado de “Time Series Momentum” (Moskowitz, Ooi y Pedersen, 2012). La señal se activa si la emisora rindió más que CETES en los últimos 12 meses.</li>
+ <li><b>Confianza individual.</b> Prueba de una cola con errores de Newey-West sobre el rendimiento extra de seguir la señal, ya sin comisiones.</li><li><b>Confianza final.</b> Corrección de Holm: al probar ${E.length} emisoras a la vez, alguna podría verse bien por suerte. Esta es la que debe superar 95%.</li>
+ <li><b>Rango al 95%.</b> Dónde caería el precio según su volatilidad actual. En el pasado acertó ${Math.round(m*100)}% de las veces en promedio.</li>
+ <li><b>Límites.</b> Las tasas de CETES históricas son promedios anuales aproximados. La lista se eligió con empresas que hoy siguen vigentes, lo que favorece los resultados. No es asesoría financiera ni considera tu situación.</li></ul></div>`}
 const leer=()=>`<div class="c"><h2>Cómo leerlo</h2><ul><li><b>Tendencia.</b> Favorable: el precio supera su promedio de 50 días, ese promedio supera al de 200 y el precio es mayor que hace 3 meses. Débil: no cumple ninguna. Mixta: lo demás.</li>
 <li><b>Mal día típico.</b> En el último año, 1 de cada 20 sesiones cayó eso o más.</li><li><b>Tras ${D.plazo} sesiones.</b> Resultado promedio de comprar cuando la emisora estaba en el mismo estado que hoy, ya sin la comisión de ida y vuelta (${(D.comision*100).toFixed(2)}%).</li>
 <li><b>Casos.</b> Número aproximado de periodos que no se enciman. Con menos de 5 no se concluye nada.</li><li><b>¿Sirvió la señal?</b> Compara ese promedio con comprar cualquier día. Es una comparación simple y puede ser suerte.</li>
@@ -55,7 +65,7 @@ const leer=()=>`<div class="c"><h2>Cómo leerlo</h2><ul><li><b>Tendencia.</b> Fa
 function pinta(){const t=tab();$('.tabs').innerHTML=Object.entries(T).map(([k,v])=>`<button role="tab" aria-selected="${k==t}" data-k="${k}">${v}</button>`).join('');if(!D)return;
  const dias=(Date.now()-new Date(D.sesion+'T22:00Z'))/864e5,viejo=dias>4.5;
  $('#aviso').innerHTML=D.demo?'<div class="av w"><b>Datos inventados.</b> Solo muestran cómo se ve el panel.</div>':`<div class="av ${viejo||D.faltan.length?'w':''}"><b>${viejo?'Los datos están atrasados':D.faltan.length?'Faltan emisoras: '+h(D.faltan.join(', ')):'Todo en orden'}</b><br>Precios al cierre del ${F(D.sesion)}</div>`;
- $('#v').innerHTML={resumen,emisoras,leer}[t]()}
+ $('#v').innerHTML={resumen,recomendadas,emisoras,leer}[t]()}
 async function carga(){try{const r=await fetch('datos.json?'+Date.now(),{cache:'no-store'});if(!r.ok)throw 0;const n=await r.json(),nuevo=!D||n.generado!=D.generado;D=n;$('#est').textContent='Actualizado '+new Date(D.generado).toLocaleString('es-MX',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});if(nuevo)pinta()}catch{$('#est').textContent=D?'Sin conexión; se muestran los últimos datos':'Aún no hay datos'}}
 document.onclick=e=>{const k=e.target.dataset?.k;if(k)location.hash=k};onhashchange=pinta;
 document.oninput=e=>{if(e.target.id=='q'){q=e.target.value;$('#f').innerHTML=filas()}if(e.target.id=='sel'){sel=e.target.value;pinta();$('#sel').focus()}};
