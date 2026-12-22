@@ -1,13 +1,17 @@
 """Pronóstico a 1 y 21 sesiones, con su acierto medido fuera de muestra.
 
 Rango         GJR-GARCH(1,1) con t de Student + simulación histórica filtrada.
-Probabilidad  Regresión logística regularizada, entrenada con todas las emisoras juntas.
+Probabilidad  Promedio simple de 5 modelos: logística, bosque aleatorio, árboles potenciados,
+              red neuronal y momentum. No se eligen pesos ni ganador mirando los resultados.
+Consenso      Solo pronostica cuando los 5 coinciden.
 Prueba        Reentrenamiento anual: cada año se pronostica solo con datos anteriores.
 """
 import numpy as np
 import pandas as pd
 from arch import arch_model
+from sklearn.ensemble import HistGradientBoostingClassifier, RandomForestClassifier
 from sklearn.linear_model import LogisticRegression
+from sklearn.neural_network import MLPClassifier
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 
@@ -78,36 +82,63 @@ def variables(px):
     return pd.concat({k: d.stack() for k, d in X.items()}, axis=1).dropna().clip(-8, 8)
 
 
-def clasificador():
-    return make_pipeline(StandardScaler(), LogisticRegression(C=.01, max_iter=500))
+MODELOS = {
+    "Logística": lambda: make_pipeline(StandardScaler(), LogisticRegression(C=.01, max_iter=500)),
+    "Bosque aleatorio": lambda: RandomForestClassifier(200, max_depth=5, min_samples_leaf=100, max_features=.4, n_jobs=-1, random_state=1),
+    "Árboles potenciados": lambda: HistGradientBoostingClassifier(max_iter=80, learning_rate=.04, max_leaf_nodes=8, min_samples_leaf=200, l2_regularization=10, random_state=1),
+    "Red neuronal": lambda: make_pipeline(StandardScaler(), MLPClassifier((16, 8), alpha=1., learning_rate_init=.002, early_stopping=True, max_iter=60, random_state=1)),
+}
+NUEVA, CONSENSO = "Combinación de los 5", "Consenso (los 5 coinciden)"
+
+
+def predice(A, b, B):
+    """Probabilidad de subir según cada modelo."""
+    q = {k: f().fit(A, b).predict_proba(B)[:, 1] for k, f in MODELOS.items()}
+    sube = A["r252"] > 0       # momentum: frecuencia histórica de alza según el signo a 12 meses
+    q["Momentum 12 meses"] = np.where(B["r252"] > 0, b[sube].mean(), b[~sube].mean())
+    return pd.DataFrame(q, index=B.index)
 
 
 def direccion(px):
     X, lp, out = variables(px), np.log(px), {}
-    f = X.index.get_level_values(0)
-    hoy = X[f == px.index[-1]]
+    hoy = X[X.index.get_level_values(0) == px.index[-1]]
+    pruebas = (len(MODELOS) + 3) * len(PLAZOS)
     for k, n in PLAZOS.items():
         fut = (lp.shift(-n) - lp).stack().dropna()
         y = (fut > 0).astype(int)
         i = X.index.intersection(y.index)
         A, b, d = X.loc[i], y.loc[i], i.get_level_values(0)
-        partes = []
+        Q, base = [], []
         for a in sorted(set(d.year))[3:]:
             ini = d[d.year == a].min()
             limite = px.index[max(px.index.get_loc(ini) - n, 0)]   # sin traslape con el futuro
             tr, te = d <= limite, d.year == a
             if tr.sum() < 1000:
                 continue
-            q = clasificador().fit(A[tr], b[tr]).predict_proba(A[te])[:, 1]
-            base = int(b[tr].mean() > .5)
-            partes.append(pd.DataFrame({"m": (q > .5) == b[te], "b": base == b[te], "d": d[te]}))
-        T = pd.concat(partes)
-        dif = (T.m.astype(float) - T.b.astype(float)).groupby(T.d).mean()
-        pv = modelo.p_valor(dif, 21)
-        q = clasificador().fit(A, b).predict_proba(hoy)[:, 1]
-        out[k] = {"acierto": T.m.mean(), "base": T.b.mean(), "n": len(T), "desde": int(T.d.min().year),
-                  "util": bool(pv < .05 / len(PLAZOS) and T.m.mean() > T.b.mean()),
-                  "prob": dict(zip(hoy.index.get_level_values(1), q))}
+            Q.append(predice(A[tr], b[tr], A[te]))
+            base.append(pd.Series(int(b[tr].mean() > .5), index=A[te].index))
+        Q, base = pd.concat(Q), pd.concat(base)
+        real, dias, sube = b.loc[Q.index], Q.index.get_level_values(0), Q > .5
+        gana_base = (base == real).astype(float)
+
+        def nota(nombre, pred, usa=None):
+            usa = pd.Series(True, index=Q.index) if usa is None else usa
+            ac = (pred == real).astype(float)
+            dif = (ac - gana_base).where(usa, 0).groupby(dias).mean()
+            if usa.sum() < 200:
+                return {"nombre": nombre, "acierto": None, "base": None, "usa": usa.mean(), "util": False}
+            pv = modelo.p_valor(dif, 21) if dif.abs().sum() else 1.0
+            return {"nombre": nombre, "acierto": ac[usa].mean(), "base": gana_base[usa].mean(), "usa": usa.mean(),
+                    "util": bool(pv < .05 / pruebas and ac[usa].mean() > gana_base[usa].mean())}
+
+        media, votos = Q.mean(axis=1), sube.sum(axis=1)
+        tabla = [nota(c, sube[c].astype(int)) for c in Q]
+        tabla += [nota(NUEVA, (media > .5).astype(int)),
+                  nota(CONSENSO, (votos == Q.shape[1]).astype(int), votos.isin([0, Q.shape[1]]))]
+        H = predice(A, b, hoy)
+        em = hoy.index.get_level_values(1)
+        out[k] = {"tabla": tabla, "n": len(Q), "desde": int(dias.min().year), "pruebas": pruebas,
+                  "prob": dict(zip(em, H.mean(axis=1))), "votos": dict(zip(em, (H > .5).sum(axis=1)))}
     return out
 
 
@@ -115,7 +146,7 @@ def corre(series):
     rng = np.random.default_rng(12345)
     s = {c: p.dropna() for c, p in series.items() if p.notna().sum() > 1000}
     D, R = direccion(pd.DataFrame(s).ffill(limit=3)), {c: rangos(p, rng) for c, p in s.items()}
-    por = {c: {k: {"prob": D[k]["prob"].get(c), "lo": R[c][k]["lo"], "hi": R[c][k]["hi"]} for k in PLAZOS} for c in s}
-    res = {k: {**{x: D[k][x] for x in ("acierto", "base", "n", "desde", "util")},
+    por = {c: {k: {"prob": D[k]["prob"].get(c), "votos": D[k]["votos"].get(c), "lo": R[c][k]["lo"], "hi": R[c][k]["hi"]} for k in PLAZOS} for c in s}
+    res = {k: {**{x: D[k][x] for x in ("tabla", "n", "desde", "pruebas")},
                "cobertura": float(np.mean(sum((R[c][k]["ok"] for c in s), [])))} for k in PLAZOS}
     return por, res

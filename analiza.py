@@ -109,6 +109,7 @@ def analiza(p, ultima):
 def limpia(v):
     if isinstance(v, (str, bool)): return v
     if isinstance(v, dict): return {k: limpia(x) for k, x in v.items()}
+    if isinstance(v, list): return [limpia(x) for x in v]
     return None if pd.isna(v) else round(float(v), 5)
 
 
@@ -117,7 +118,7 @@ def escribe(res, faltan, ultima, es_demo, prueba):
         "demo": es_demo, "sesion": f"{ultima:%Y-%m-%d}",
         "generado": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "revision": {"corto": modelo.revision(ultima, "W"), "medio": modelo.revision(ultima, "M")},
-        "pronostico": limpia(prueba), "comision": COMISION, "plazo": PLAZO, "faltan": faltan,
+        "pronostico": limpia(prueba), "proxima": f"{modelo.siguiente(ultima):%Y-%m-%d}", "comision": COMISION, "plazo": PLAZO, "faltan": faltan,
         "emisoras": [{"clave": c.removesuffix(".MX"), "nombre": n, "tipo": t,
                       **{k: (v if k in ("serie", "fechas") else limpia(v)) for k, v in f.items() if k != "fecha"}}
                      for c, n, t, f in res],
