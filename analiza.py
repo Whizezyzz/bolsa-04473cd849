@@ -19,7 +19,12 @@ FAV, MIX, DEB = "Favorable", "Mixta", "Débil"
 def descarga(claves):
     import yfinance as yf
     df = yf.download(claves, period="10y", auto_adjust=True, progress=False)
-    return df["Close"]
+    px = df["Close"]
+    # Si se corre antes del cierre, el último precio es parcial: se descarta.
+    ahora = pd.Timestamp.now(tz="America/Mexico_City")
+    if len(px) and px.index[-1].date() == ahora.date() and ahora.hour < 15:
+        px = px.iloc[:-1]
+    return px
 
 
 def demo(claves):
@@ -101,6 +106,7 @@ def escribe(res, faltan, ultima, es_demo):
     datos = {
         "demo": es_demo, "sesion": f"{ultima:%Y-%m-%d}",
         "generado": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "revision": {"corto": modelo.revision(ultima, "W"), "medio": modelo.revision(ultima, "M")},
         "comision": COMISION, "plazo": PLAZO, "faltan": faltan,
         "emisoras": [{"clave": c.removesuffix(".MX"), "nombre": n, "tipo": t,
                       **{k: (v if k in ("serie", "fechas") else limpia(v)) for k, v in f.items() if k != "fecha"}}

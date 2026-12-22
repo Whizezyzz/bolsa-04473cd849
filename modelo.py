@@ -12,6 +12,7 @@ import math
 
 import numpy as np
 import pandas as pd
+from dateutil.easter import easter
 
 NIVEL = 0.95
 ANIO, REZAGOS = 252, 20
@@ -27,11 +28,40 @@ def cetes_diario(idx):
     return pd.Series([CETES.get(a, ult) / ANIO for a in idx.year], index=idx)
 
 
+def festivos(a):
+    """Días sin operación en la bolsa mexicana. Revisar contra el calendario oficial cada año."""
+    lunes = lambda mes, n: pd.date_range(f"{a}-{mes:02d}-01", periods=31, freq="W-MON")[n - 1]
+    pascua = pd.Timestamp(easter(a))
+    fijos = ["01-01", "05-01", "09-16", "11-02", "12-12", "12-25"]
+    return {*(pd.Timestamp(f"{a}-{d}") for d in fijos), lunes(2, 1), lunes(3, 3), lunes(11, 3),
+            pascua - pd.Timedelta(days=3), pascua - pd.Timedelta(days=2)}
+
+
+def siguiente(d):
+    d = pd.Timestamp(d).normalize() + pd.offsets.BDay(1)
+    while d in festivos(d.year):
+        d += pd.offsets.BDay(1)
+    return d
+
+
+def cierra(d, freq):
+    """True si d es la última sesión de su semana o mes."""
+    return siguiente(d).to_period(freq) != pd.Timestamp(d).to_period(freq)
+
+
+def revision(ultima, freq):
+    """Próxima sesión en la que se revisa la señal."""
+    d = siguiente(ultima)
+    while not cierra(d, freq):
+        d = siguiente(d)
+    return f"{d:%Y-%m-%d}"
+
+
 def vigente(cond, valida, freq):
     """Fija la señal en el último cierre de cada semana o mes COMPLETO."""
     per = pd.Series(cond.index.to_period(freq), index=cond.index)
     fin = per.ne(per.shift(-1))
-    fin.iloc[-1] = False       # el periodo en curso todavía no termina
+    fin.iloc[-1] = cierra(cond.index[-1], freq)   # el viernes ya cuenta como cierre de semana
     return cond.astype(float).where(valida).where(fin).ffill()
 
 
