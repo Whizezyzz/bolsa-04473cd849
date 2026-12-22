@@ -5,11 +5,13 @@ Uso:  python analiza.py          datos reales (Yahoo Finance)
 """
 import json
 import sys
+import time
 from datetime import datetime, timezone
 
 import pandas as pd
 
 import modelo
+import pronostico
 
 COMISION = 0.0025 * 1.16 * 2   # GBM 0.25% + IVA, compra y venta. Ajusta si cambia.
 PLAZO = 20                     # sesiones hacia adelante para evaluar (cerca de 1 mes)
@@ -20,6 +22,14 @@ def descarga(claves):
     import yfinance as yf
     df = yf.download(claves, period="10y", auto_adjust=True, progress=False)
     px = df["Close"]
+    for c in claves:           # Yahoo a veces omite una emisora: se reintenta
+        for _ in range(3):
+            if c in px and px[c].notna().sum() > 260:
+                break
+            time.sleep(5)
+            uno = yf.download([c], period="10y", auto_adjust=True, progress=False)["Close"]
+            if len(uno):
+                px = px.drop(columns=c, errors="ignore").join(uno[[c]], how="outer")
     # Si se corre antes del cierre, el último precio es parcial: se descarta.
     ahora = pd.Timestamp.now(tz="America/Mexico_City")
     if len(px) and px.index[-1].date() == ahora.date() and ahora.hour < 15:
@@ -102,12 +112,12 @@ def limpia(v):
     return None if pd.isna(v) else round(float(v), 5)
 
 
-def escribe(res, faltan, ultima, es_demo):
+def escribe(res, faltan, ultima, es_demo, prueba):
     datos = {
         "demo": es_demo, "sesion": f"{ultima:%Y-%m-%d}",
         "generado": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "revision": {"corto": modelo.revision(ultima, "W"), "medio": modelo.revision(ultima, "M")},
-        "comision": COMISION, "plazo": PLAZO, "faltan": faltan,
+        "pronostico": limpia(prueba), "comision": COMISION, "plazo": PLAZO, "faltan": faltan,
         "emisoras": [{"clave": c.removesuffix(".MX"), "nombre": n, "tipo": t,
                       **{k: (v if k in ("serie", "fechas") else limpia(v)) for k, v in f.items() if k != "fecha"}}
                      for c, n, t, f in res],
@@ -133,9 +143,16 @@ def main():
     mod = modelo.corre({c: px[c] for c, *_ in res})
     for c, _, _, f in res:
         f["mod"] = mod.get(c, {})
+    try:
+        por, prueba = pronostico.corre({c: px[c] for c, *_ in res})
+    except Exception as e:     # si falla, el resto del panel se publica igual
+        print("Sin pronóstico:", repr(e))
+        por, prueba = {}, {}
+    for c, _, _, f in res:
+        f["pron"] = por.get(c, {})
     if len(res) < len(em) / 2:
         sys.exit(f"Faltan demasiadas emisoras ({', '.join(faltan)}); se conserva el panel anterior.")
-    escribe(res, faltan, ultima, es_demo)
+    escribe(res, faltan, ultima, es_demo, prueba)
     print(f"Listo: {len(res)} emisoras. Sin datos: {faltan or 'ninguna'}")
 
 

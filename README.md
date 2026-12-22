@@ -7,7 +7,7 @@ Se actualiza de lunes a viernes, cerca de las 16:17 (GitHub puede atrasarlo). La
 2. En **Settings > Pages > Source** elige **GitHub Actions**.
 3. En **Actions > Actualizar panel** pulsa **Run workflow**. Al terminar, muestra el enlace.
 
-`modelo.py` calcula el apartado Recomendadas. Actualiza ahí la tasa de CETES cada año.
+`modelo.py` calcula Recomendadas y `pronostico.py` calcula Pronóstico. Actualiza en `modelo.py` la tasa de CETES cada año.
 
 Para cambiar emisoras edita `emisoras.csv` (claves de Yahoo Finance; las mexicanas terminan en `.MX`).
 El sitio es visible para quien tenga el enlace: no subas saldos, contraseñas ni datos personales.
