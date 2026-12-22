@@ -5,36 +5,17 @@ Uso:  python analiza.py          datos reales (Yahoo Finance)
 """
 import json
 import sys
-import time
 from datetime import datetime, timezone
 
 import pandas as pd
 
+import datos as fuente
 import modelo
 import pronostico
 
 COMISION = 0.0025 * 1.16 * 2   # GBM 0.25% + IVA, compra y venta. Ajusta si cambia.
 PLAZO = 20                     # sesiones hacia adelante para evaluar (cerca de 1 mes)
 FAV, MIX, DEB = "Favorable", "Mixta", "Débil"
-
-
-def descarga(claves):
-    import yfinance as yf
-    df = yf.download(claves, period="10y", auto_adjust=True, progress=False)
-    px = df["Close"]
-    for c in claves:           # Yahoo a veces omite una emisora: se reintenta
-        for _ in range(3):
-            if c in px and px[c].notna().sum() > 260:
-                break
-            time.sleep(5)
-            uno = yf.download([c], period="10y", auto_adjust=True, progress=False)["Close"]
-            if len(uno):
-                px = px.drop(columns=c, errors="ignore").join(uno[[c]], how="outer")
-    # Si se corre antes del cierre, el último precio es parcial: se descarta.
-    ahora = pd.Timestamp.now(tz="America/Mexico_City")
-    if len(px) and px.index[-1].date() == ahora.date() and ahora.hour < 15:
-        px = px.iloc[:-1]
-    return px
 
 
 def demo(claves):
@@ -133,7 +114,7 @@ def main():
     if es_demo:
         em["nombre"] = [f"Ejemplo {i + 1}" for i in range(len(em))]
         em["clave"] = [f"EJ{i + 1}" for i in range(len(em))]
-    px = (demo if es_demo else descarga)(list(em.clave)).dropna(how="all")
+    px = (demo if es_demo else fuente.descarga)(list(em.clave)).dropna(how="all")
     if px.empty:
         sys.exit("No se descargaron precios; se conserva el panel anterior.")
     ultima = px.index[-1]
