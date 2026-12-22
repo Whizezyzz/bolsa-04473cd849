@@ -1,7 +1,12 @@
 name: Actualizar panel
 on:
-  schedule:
-    - cron: "17 22 * * 1-5"   # 16:17 en el centro de México, después del cierre
+  schedule:                     # horas en UTC; el centro de México es UTC-6
+    - cron: "17 22 * * 1-5"     # 16:17 principal
+    - cron: "47 22 * * 1-5"     # 16:47 respaldo
+    - cron: "23 23 * * 1-5"     # 17:23 respaldo
+    - cron: "37 0 * * 2-6"      # 18:37 respaldo
+    - cron: "41 3 * * 2-6"      # 21:41 respaldo
+    - cron: "11 13 * * 2-6"     # 07:11 del día siguiente, último respaldo
   workflow_dispatch:
 permissions:
   contents: write
@@ -11,26 +16,44 @@ concurrency: panel
 jobs:
   actualizar:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
     environment:
       name: github-pages
-      url: ${{ steps.pub.outputs.page_url }}
+      url: ${{ steps.pub.outputs.page_url || steps.pub2.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.12"
-      - run: pip install -r requirements.txt
-      - run: python analiza.py
+          python-version: "3.13"
+          cache: pip
+      - name: Instalar (hasta 3 intentos)
+        run: for i in 1 2 3; do pip install -q -r requirements.txt && exit 0; sleep 20; done; exit 1
+      - name: Revisar si hace falta
+        id: ver
+        run: python verifica.py falta
+      - name: Descargar y calcular
+        if: steps.ver.outputs.falta == 'si' || github.event_name == 'workflow_dispatch'
+        id: calc
+        run: python analiza.py
       - name: Guardar datos del día
+        if: steps.calc.outcome == 'success'
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add sitio/datos.json
           git diff --cached --quiet || git commit -m "Datos del día"
-          git push
+          for i in 1 2 3; do git pull --rebase -q && git push -q && exit 0; sleep 10; done; exit 1
       - uses: actions/upload-pages-artifact@v3
+        if: steps.calc.outcome == 'success'
         with:
           path: sitio
       - id: pub
+        if: steps.calc.outcome == 'success'
+        continue-on-error: true
         uses: actions/deploy-pages@v4
+      - id: pub2
+        if: steps.pub.outcome == 'failure'
+        uses: actions/deploy-pages@v4
+      - name: Confirmar la página publicada
+        if: steps.calc.outcome == 'success'
+        run: python verifica.py publicada
