@@ -12,6 +12,7 @@ import pandas as pd
 import datos as fuente
 import modelo
 import pronostico
+import tecnicas
 
 COMISION = 0.0025 * 1.16 * 2   # GBM 0.25% + IVA, compra y venta. Ajusta si cambia.
 PLAZO = 20                     # sesiones hacia adelante para evaluar (cerca de 1 mes)
@@ -94,12 +95,12 @@ def limpia(v):
     return None if pd.isna(v) else round(float(v), 5)
 
 
-def escribe(res, faltan, ultima, es_demo, prueba):
+def escribe(res, faltan, ultima, es_demo, prueba, tec):
     datos = {
         "demo": es_demo, "sesion": f"{ultima:%Y-%m-%d}",
         "generado": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "revision": {"corto": modelo.revision(ultima, "W"), "medio": modelo.revision(ultima, "M")},
-        "pronostico": limpia(prueba), "proxima": f"{modelo.siguiente(ultima):%Y-%m-%d}", "comision": COMISION, "plazo": PLAZO, "faltan": faltan,
+        "pronostico": limpia(prueba), "tecnicas": limpia(tec), "proxima": f"{modelo.siguiente(ultima):%Y-%m-%d}", "comision": COMISION, "plazo": PLAZO, "faltan": faltan,
         "emisoras": [{"clave": c.removesuffix(".MX"), "nombre": n, "tipo": t,
                       **{k: (v if k in ("serie", "fechas") else limpia(v)) for k, v in f.items() if k != "fecha"}}
                      for c, n, t, f in res],
@@ -132,9 +133,16 @@ def main():
         por, prueba = {}, {}
     for c, _, _, f in res:
         f["pron"] = por.get(c, {})
+    try:
+        por, tec = tecnicas.corre({c: px[c] for c, *_ in res})
+    except Exception as e:     # igual que el pronóstico: si falla, lo demás se publica
+        print("Sin patrones ni escenarios:", repr(e))
+        por, tec = {}, {}
+    for c, _, _, f in res:
+        f["tec"] = por.get(c, {})
     if len(res) < len(em) / 2:
         sys.exit(f"Faltan demasiadas emisoras ({', '.join(faltan)}); se conserva el panel anterior.")
-    escribe(res, faltan, ultima, es_demo, prueba)
+    escribe(res, faltan, ultima, es_demo, prueba, tec)
     print(f"Listo: {len(res)} emisoras. Sin datos: {faltan or 'ninguna'}")
 
 
