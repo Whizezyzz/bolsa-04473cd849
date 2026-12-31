@@ -47,6 +47,14 @@ def via_directa(claves):
     return pd.DataFrame(out)
 
 
+def poco_operadas(claves, minimo=5e6):
+    """Emisoras con menos de 5 millones de pesos operados en un día típico de los últimos 3 meses."""
+    import yfinance as yf
+    d = yf.download(claves, period="3mo", auto_adjust=False, progress=False)
+    v = (d["Close"] * d["Volume"]).median()
+    return set(v[v < minimo].index)
+
+
 def al_dia(px, claves, dia):
     """Emisoras con historia suficiente y con el cierre del día esperado."""
     if dia not in px.index:

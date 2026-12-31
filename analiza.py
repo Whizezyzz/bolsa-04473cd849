@@ -48,7 +48,7 @@ def estados(p):
     return e.where(m200.notna())
 
 
-def analiza(p, ultima):
+def analiza(p, ultima, poco=False):
     p = p.dropna()
     if len(p) < 260:
         return None
@@ -76,7 +76,7 @@ def analiza(p, ultima):
     if f["rsi"] > 70: av.append("subió muy rápido")
     if f["rsi"] < 30: av.append("cayó muy rápido")
     if f["mal_dia"] < -.03: av.append("muy volátil")
-    if (r.tail(60) == 0).mean() > .2: av.append("se opera poco")
+    if poco or (r.tail(60) == 0).mean() > .2: av.append("se opera poco")
     if (ultima - p.index[-1]).days > 4: av.append("precio atrasado")
     f["avisos"] = ", ".join(av)
     if f["n"] < 5 or pd.isna(f["prom"]):
@@ -119,9 +119,14 @@ def main():
     if px.empty:
         sys.exit("No se descargaron precios; se conserva el panel anterior.")
     ultima = px.index[-1]
+    try:
+        poco = set() if es_demo else fuente.poco_operadas(list(em.clave))
+    except Exception as e:     # solo afecta a un aviso
+        print("Sin volumen:", repr(e))
+        poco = set()
     res, faltan = [], []
     for c, n, t in zip(em.clave, em.nombre, em.tipo):
-        f = analiza(px[c], ultima) if c in px else None
+        f = analiza(px[c], ultima, c in poco) if c in px else None
         res.append((c, n, t, f)) if f else faltan.append(c)
     mod = modelo.corre({c: px[c] for c, *_ in res})
     for c, _, _, f in res:

@@ -72,7 +72,7 @@ def mide(series):
             dif[k].append((x - neto.mean()).reindex(p.index))
     out = {}
     for k in PATRONES:
-        r, d = pd.concat(res[k]), pd.concat(dif[k], axis=1).mean(axis=1).fillna(0)
+        r, d = pd.concat(res[k]), pd.concat(dif[k], axis=1, sort=True).mean(axis=1).fillna(0)
         out[k] = {"nombre": PATRONES[k], "casos": len(r), "prom": r.x.mean(), "base": r.base.mean(),
                   "gana": (r.x > 0).mean(), "gana_base": r.gana_base.mean(),
                   "p": modelo.p_valor(d, PLAZO + 1) if d.abs().sum() else 1.0}

@@ -131,10 +131,21 @@ def direccion(px):
             return {"nombre": nombre, "acierto": ac[usa].mean(), "base": gana_base[usa].mean(), "usa": usa.mean(),
                     "util": bool(pv < .05 / pruebas and ac[usa].mean() > gana_base[usa].mean())}
 
+        def anual(pred):
+            """Resultado al año de seguir la señal cada día: comprada si dice que sube y, si no, en CETES. Con comisiones."""
+            pos = pred.astype(float).unstack()
+            g = (np.exp(fut.loc[Q.index]) - 1).unstack()
+            rf = modelo.cetes_diario(pos.index)
+            x = pos * g + (1 - pos).mul(rf, axis=0) - pos.diff().abs().fillna(0) * modelo.COSTO
+            return float(x.mean(axis=1).mean() * modelo.ANIO), float(g.mean(axis=1).mean() * modelo.ANIO)
+
         media, votos = Q.mean(axis=1), sube.sum(axis=1)
         tabla = [nota(c, sube[c].astype(int)) for c in Q]
         tabla += [nota(NUEVA, (media > .5).astype(int)),
                   nota(CONSENSO, (votos == Q.shape[1]).astype(int), votos.isin([0, Q.shape[1]]))]
+        if n == 1:
+            for t, s in zip(tabla, [*(sube[c] for c in Q), media > .5]):
+                t["neto"], t["todas"] = anual(s)
         H = predice(A, b, hoy)
         em = hoy.index.get_level_values(1)
         out[k] = {"tabla": tabla, "n": len(Q), "desde": int(dias.min().year), "pruebas": pruebas,
