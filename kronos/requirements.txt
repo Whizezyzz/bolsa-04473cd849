@@ -1,0 +1,6 @@
+--extra-index-url https://download.pytorch.org/whl/cpu
+torch==2.16.0+cpu
+einops==0.8.2
+huggingface_hub==2.9.0
+safetensors==0.8.0
+tqdm==4.70.2

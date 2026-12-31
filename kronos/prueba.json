@@ -1,0 +1,75 @@
+{
+ "dia": {
+  "acierto": 0.51362,
+  "base": 0.49861,
+  "casos": 23788,
+  "mejores": 0.00171,
+  "neto": -0.00211,
+  "todas": 0.00064,
+  "dice": 0.00721,
+  "paso": 0.01376,
+  "desde": "2024-07-01",
+  "hasta": "2026-12-30",
+  "acierta": false,
+  "ordena": true,
+  "util": false
+ },
+ "mes": {
+  "acierto": 0.47368,
+  "base": 0.53516,
+  "casos": 4636,
+  "mejores": 0.01155,
+  "neto": 0.00575,
+  "todas": 0.01116,
+  "dice": 0.10867,
+  "paso": 0.06092,
+  "desde": "2024-07-01",
+  "hasta": "2026-12-30",
+  "acierta": false,
+  "ordena": false,
+  "util": false
+ },
+ "combinada": {
+  "casos": 4636,
+  "metas": [
+   {
+    "k": 1,
+    "error": [
+     0.67097,
+     0.67351
+    ],
+    "mejores": 0.00481,
+    "todas": -0.00068,
+    "dice": [
+     0.41161,
+     0.34324
+    ],
+    "paso": [
+     0.37813,
+     0.3104
+    ],
+    "mejora": false,
+    "util": false
+   },
+   {
+    "k": 2,
+    "error": [
+     0.58578,
+     0.58804
+    ],
+    "mejores": 0.00588,
+    "todas": 9e-05,
+    "dice": [
+     0.15125,
+     0.35399
+    ],
+    "paso": [
+     0.13438,
+     0.31924
+    ],
+    "mejora": false,
+    "util": false
+   }
+  ]
+ }
+}
